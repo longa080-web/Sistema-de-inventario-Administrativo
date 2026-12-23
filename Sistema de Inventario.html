@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+        <title>Sistema de Inventario - Artículos de Oficina</title>
+        <link rel="stylesheet" href="./CSS/style.css" />
+        <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+        <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+        />
+        <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+        <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+        <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+        <script type="module" src="./JS/script.js"></script>
+    </head>
+    <body>
+        <div class="container">
+            <!-- Cabecera: título, fecha/hora, total de productos y alerta de stock -->
+            <header>
+                <h1><i class="fas fa-boxes"></i> Sistema de Inventario - Artículos de Oficina</h1>
+                <div class="header-info">
+                    <div class="date-time" id="currentDateTime"></div>
+                </div>
+                <div class="stock-alert" id="stockAlert">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span id="alertMessage"
+                        >Hay productos con stock bajo. Verifique el inventario.</span
+                    >
+                </div>
+            </header>
+            <div class="main-content">
+                <!-- Menú lateral: navegación, exportaciones, sincronización y resumen -->
+                <div class="sidebar">
+                    <div class="menu">
+                        <button
+                            id="main-menu"
+                            class="menu-toggle"
+                            type="button"
+                            aria-controls="menu-links"
+                            aria-expanded="false"
+                        >
+                            ☰
+                        </button>
+                        <div id="menu-links" class="menu-links">
+                            <button class="menu-btn active" data-section="dashboard">
+                                <i class="fas fa-tachometer-alt"></i> Dashboard
+                            </button>
+                            <button class="menu-btn" data-section="inventario">
+                                <i class="fas fa-clipboard-list"></i> Inventario
+                            </button>
+                            <button class="menu-btn" data-section="nuevo-producto">
+                                <i class="fas fa-plus"></i> Nuevo Producto
+                            </button>
+                            <button class="menu-btn" data-section="asignacion">
+                                <i class="fas fa-hand-holding"></i> Asignar Material
+                            </button>
+                            <button class="menu-btn" data-section="solicitudes">
+                                <i class="fas fa-clipboard-list"></i> Solicitudes por Depto
+                            </button>
+                            <button class="menu-btn" data-section="movimientos">
+                                <i class="fas fa-exchange-alt"></i> Movimientos
+                            </button>
+                            <button class="menu-btn" data-section="consolidado">
+                                <i class="fas fa-chart-bar"></i> Consolidado Salidas
+                            </button>
+                            <button class="menu-btn" data-section="consolidado-depto">
+                                <i class="fas fa-building"></i> Consolidado por Depto
+                            </button>
+                            <button class="menu-btn" data-section="reorden">
+                                <i class="fas fa-cart-plus"></i> Reorden Automático
+                            </button>
+                            <div class="menu-divider"></div>
+                            <button class="menu-btn export-btn" id="exportPdf">
+                                <i class="fas fa-file-pdf"></i> Exportar Inventario PDF
+                            </button>
+                            <button class="menu-btn export-btn" id="exportExcel">
+                                <i class="fas fa-file-excel"></i> Exportar Inventario Excel
+                            </button>
+                            <button class="menu-btn synchronize-btn" id="syncData">
+                                <i class="fas fa-sync-alt"></i> Sincronizar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Secciones de la aplicación (solo una visible a la vez) -->
+                <div class="content">
+                    <!-- Sección: Dashboard -->
+                    <section id="dashboard" class="content-section active">
+                        <h2><i class="fas fa-tachometer-alt"></i> Dashboard</h2>
+                        <div class="dashboard-cards">
+                            <div class="dashboard-card">
+                                <i class="fas fa-boxes"></i>
+                                <h3 id="dashboardTotalProducts">0</h3>
+                                <p>Productos en Inventario</p>
+                            </div>
+                            <div class="dashboard-card warning">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <h3 id="dashboardLowStock">0</h3>
+                                <p>Productos con Stock Bajo</p>
+                            </div>
+                            <div class="dashboard-card">
+                                <i class="fas fa-hand-holding"></i>
+                                <h3 id="dashboardTotalAssignments">0</h3>
+                                <p>Asignaciones este Mes</p>
+                            </div>
+                            <div class="dashboard-card">
+                                <i class="fas fa-calculator"></i>
+                                <h3 id="dashboardTotalUnits">0</h3>
+                                <p>Total Unidades Disponibles</p>
+                            </div>
+                                <div class="dashboard-card">
+                                    <i class="fas fa-calendar-day"></i>
+                                    <h3 id="dashboardTodayAssignments">0</h3>
+                                    <p>Asignaciones Hoy</p>
+                                </div>
+                        </div>
+                    </section>
+
+                    <!-- Sección: Inventario -->
+                    <section id="inventario" class="content-section">
+                        <h2><i class="fas fa-clipboard-list"></i> Inventario de Productos</h2>
+                        <div class="filters">
+                            <div class="search-wrapper">
+                                <input
+                                    type="text"
+                                    id="searchProduct"
+                                    placeholder="🔍Buscar producto..."
+                                    autocomplete="off"
+                                />
+                                <div id="productSuggestions" class="suggestions-box"></div>
+                            </div>
+                            <select id="filterCategory"></select>
+                            <select id="filterStock">
+                                <option value="">Todo el Stock</option>
+                                <option value="low">Stock Bajo</option>
+                                <option value="normal">Stock Normal</option>
+                                <option value="alto">Stock Alto</option>
+                            </select>
+                            <select id="filterActivo">
+                                <option value="activos" selected>Solo activos</option>
+                                <option value="inactivos">Solo desactivados</option>
+                                <option value="todos">Todos</option>
+                            </select>
+                            <button id="clearFilters" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> Limpiar filtros
+                            </button>
+                        </div>
+                        <div class="table-container">
+                            <table id="inventarioTable">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Producto</th>
+                                        <th>Categoría</th>
+                                        <th>Stock</th>
+                                        <th>Unidades Totales</th>
+                                        <th>Unidad</th>
+                                        <th>Stock Mínimo</th>
+                                        <th>Estado</th>
+                                        <th>Última Actualización</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventarioTableBody">
+                                    <tr>
+                                        <td colspan="10" style="text-align: center; padding: 20px">
+                                            Cargando datos...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- Sección: Registrar/Reponer Producto -->
+                    <section id="nuevo-producto" class="content-section">
+                        <h2><i class="fas fa-plus"></i> Registrar/Reponer Producto</h2>
+                        <form id="nuevoProductoForm">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="codigoProducto">Código del Producto *</label>
+                                    <div class="product-autocomplete">
+                                        <input
+                                            type="text"
+                                            id="codigoProducto"
+                                            placeholder="Ej: OFI-001"
+                                            autocomplete="off"
+                                            required
+                                        />
+                                        <div
+                                            id="codigoProductoSuggestions"
+                                            class="suggestions-box"
+                                        ></div>
+                                    </div>
+                                    <small>Para reponer, use el código existente</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="nombreProducto">Nombre del Producto *</label>
+                                    <div class="product-autocomplete">
+                                        <input
+                                            type="text"
+                                            id="nombreProducto"
+                                            placeholder="Ej: Bolígrafos"
+                                            autocomplete="off"
+                                            required
+                                        />
+                                        <div
+                                            id="nombreProductoSuggestions"
+                                            class="suggestions-box"
+                                        ></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="categoriaProducto">Categoría *</label
+                                    ><select id="categoriaProducto" required></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="unidadProducto">Unidad de Medida *</label
+                                    ><select id="unidadProducto" required></select>
+                                </div>
+                            </div>
+                            <div id="bultoConfigGroup" class="form-row" style="display: none">
+                                <div class="form-group">
+                                    <label for="unidadesPorBulto">Unidades por Bulto *</label
+                                    ><input
+                                        type="number"
+                                        id="unidadesPorBulto"
+                                        min="1"
+                                        step="1"
+                                        value="1"
+                                        required
+                                    /><span>unidades</span
+                                    ><small
+                                        >Ej: si cada bulto contiene 48 unidades, ingrese 48</small
+                                    >
+                                </div>
+                            </div>
+                            <div id="unidadesPorMedidaGroup" class="form-row">
+                                <div class="form-group">
+                                    <label for="unidadesPorMedida">Unidades por Medida *</label
+                                    ><input
+                                        type="number"
+                                        id="unidadesPorMedida"
+                                        min="1"
+                                        step="1"
+                                        value="1"
+                                        required
+                                    /><small id="unidadExplicacion">Ej: 24 unidades por caja</small>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="stockInicial" id="stockInicialLabel">Stock a Agregar *</label
+                                    ><input
+                                        type="number"
+                                        id="stockInicial"
+                                        min="0"
+                                        step="any"
+                                        value="0"
+                                        required
+                                    /><small id="stockInicialAyuda"
+                                        >Seleccione la unidad de medida para indicar en qué unidad se
+                                        ingresa la cantidad.</small
+                                    >
+                                </div>
+                                <div class="form-group">
+                                    <label for="stockMinimo">Stock Mínimo (Alerta) *</label
+                                    ><input
+                                        type="number"
+                                        id="stockMinimo"
+                                        min="1"
+                                        step="1"
+                                        value="5"
+                                        required
+                                    />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group full-width">
+                                    <label for="descripcionProducto">Descripción / Motivo</label
+                                    ><textarea
+                                        id="descripcionProducto"
+                                        rows="3"
+                                        placeholder="Detalles del producto o motivo de reposición..."
+                                    ></textarea>
+                                </div>
+                            </div>
+                            <div class="form-buttons">
+                                <button type="submit" class="btn btn-primary" id="saveProductBtn">
+                                    <i class="fas fa-save"></i> Guardar Producto</button
+                                ><button
+                                    type="button"
+                                    class="btn btn-success"
+                                    id="repositionBtn"
+                                    style="display: none"
+                                >
+                                    <i class="fas fa-boxes"></i> Reponer Stock</button
+                                ><button
+                                    type="reset"
+                                    class="btn btn-secondary"
+                                    id="resetProductBtn"
+                                >
+                                    <i class="fas fa-redo"></i> Limpiar
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <!-- Sección: Asignar Material -->
+                    <section id="asignacion" class="content-section">
+                        <h2>
+                            <i class="fas fa-hand-holding"></i> Asignar Material a Departamentos
+                        </h2>
+                        <div id="decimalStockWarning" class="decimal-warning" style="display: none">
+                            <i class="fas fa-info-circle"></i>
+                            <strong>Stock fraccionado:</strong> Este producto tiene stock en
+                            decimales. Puede asignar unidades normalmente.
+                        </div>
+                        <form id="asignacionForm">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="productoAsignarInput">Producto *</label>
+                                    <div class="product-autocomplete">
+                                        <input
+                                            type="text"
+                                            id="productoAsignarInput"
+                                            placeholder="Buscar producto por nombre o código..."
+                                            autocomplete="off"
+                                        /><input type="hidden" id="productoAsignar" required />
+                                        <div
+                                            id="productoAsignarSuggestions"
+                                            class="suggestions-box"
+                                        ></div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="stockDisponible">Stock Disponible</label
+                                    ><input
+                                        type="text"
+                                        id="stockDisponible"
+                                        readonly
+                                        style="background-color: #f5f5f5"
+                                    />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="departamentoAsignar">Departamento *</label
+                                    ><select id="departamentoAsignar" required></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="usuarioAsignar">Usuario que Recibe *</label
+                                    ><input
+                                        type="text"
+                                        id="usuarioAsignar"
+                                        placeholder="Ej: Juan Pérez (Nombre y Apellido)"
+                                        required
+                                    />
+                                </div>
+                            </div>
+                            <div class="unit-assignment">
+                                <h4>Asignación por Unidades</h4>
+                                <div class="unit-calc">
+                                    <div>
+                                        <label for="cantidadAsignarUnidades"
+                                            >Cantidad en Unidades *</label
+                                        ><input
+                                            type="number"
+                                            id="cantidadAsignarUnidades"
+                                            min="0"
+                                            step="any"
+                                            value="0"
+                                            required
+                                        /><small>Puede usar decimales (ej: 0.5, 1.25)</small>
+                                    </div>
+                                    <div>
+                                        <label>Equivalencia:</label>
+                                        <div class="unit-result" id="equivalenciaUnidades">
+                                            0 unidades
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label>Nuevo Stock:</label>
+                                        <div class="unit-result" id="nuevoStockUnidades">
+                                            0 unidades
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="fechaAsignacion">Fecha de Asignación *</label
+                                    ><input type="datetime-local" id="fechaAsignacion" required />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group full-width">
+                                    <label for="observacionesAsignacion">Observaciones</label
+                                    ><textarea
+                                        id="observacionesAsignacion"
+                                        rows="3"
+                                        placeholder="Detalles de la asignación..."
+                                    ></textarea>
+                                </div>
+                            </div>
+                            <div class="form-buttons">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-check"></i> Registrar Asignación</button
+                                ><button type="reset" class="btn btn-secondary">
+                                    <i class="fas fa-redo"></i> Limpiar
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <!-- Sección: Solicitudes por Departamento -->
+                    <section id="solicitudes" class="content-section">
+                        <h2><i class="fas fa-clipboard-list"></i> Solicitudes por Departamento</h2>
+
+                        <div id="demoBanner" class="demo-banner" style="display: none">
+                            <i class="fas fa-info-circle"></i>
+                            <strong>Modo demostración:</strong> No hay solicitudes registradas. Use
+                            la pestaña "Asignar Material" para crear solicitudes reales.
+                            <button
+                                id="cargarDatosDemo"
+                                style="
+                                    margin-left: 10px;
+                                    padding: 3px 10px;
+                                    background: #3498db;
+                                    color: white;
+                                    border: none;
+                                    border-radius: 3px;
+                                    cursor: pointer;
+                                "
+                            >
+                                Cargar Datos de Ejemplo
+                            </button>
+                        </div>
+
+                        <div class="solicitudes-filters">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label
+                                        ><i class="fas fa-building"></i> Filtrar por
+                                        Departamento</label
+                                    >
+                                    <select id="solicitudesDeptoFilter" class="depto-selector">
+                                        <option value="">Todos los departamentos</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label><i class="fas fa-calendar"></i> Mes</label>
+                                    <select id="solicitudesMesFilter">
+                                        <option value="">Todos los meses</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label><i class="fas fa-calendar-alt"></i> Año</label>
+                                    <select id="solicitudesAnioFilter">
+                                        <option value="">Todos los años</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label><i class="fas fa-box"></i> Producto</label>
+                                    <div class="product-autocomplete">
+                                        <input
+                                            type="text"
+                                            id="solicitudesProductoFilter"
+                                            placeholder="Buscar producto..."
+                                            autocomplete="off"
+                                        />
+                                        <div
+                                            id="solicitudesProductoSuggestions"
+                                            class="suggestions-box"
+                                        ></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-buttons">
+                                <button id="aplicarFiltrosSolicitudes" class="btn btn-primary">
+                                    <i class="fas fa-search"></i> Aplicar Filtros
+                                </button>
+                                <button id="limpiarFiltrosSolicitudes" class="btn btn-secondary">
+                                    <i class="fas fa-times"></i> Limpiar
+                                </button>
+                                <button id="exportSolicitudesExcel" class="btn btn-success">
+                                    <i class="fas fa-file-excel"></i> Exportar a Excel
+                                </button>
+                                <button id="exportSolicitudesPDF" class="btn btn-primary">
+                                    <i class="fas fa-file-pdf"></i> Exportar a PDF
+                                </button>
+                                <button id="exportSolicitudesPDFPorDepto" class="btn btn-pdf">
+                                    <i class="fas fa-file-pdf"></i> PDF por Depto y Mes
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="stock-preview">
+                            <div class="stock-preview-item">
+                                <div class="label">
+                                    <i class="fas fa-chart-line"></i> Total Solicitudes
+                                </div>
+                                <div class="value" id="totalSolicitudesCount">0</div>
+                            </div>
+                            <div class="stock-preview-item">
+                                <div class="label">
+                                    <i class="fas fa-boxes"></i> Total Unidades Asignadas
+                                </div>
+                                <div class="value" id="totalUnidadesSolicitudes">0</div>
+                            </div>
+                            <div class="stock-preview-item">
+                                <div class="label">
+                                    <i class="fas fa-building"></i> Departamentos que Solicitaron
+                                </div>
+                                <div class="value" id="totalDeptosSolicitudes">0</div>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table id="solicitudesTable">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Departamento</th>
+                                        <th>Usuario</th>
+                                        <th>Producto</th>
+                                        <th>Código</th>
+                                        <th>Cantidad Solicitada</th>
+                                        <th>Equivalencia</th>
+                                        <th>Stock Antes (Und)</th>
+                                        <th>Stock Después (Und)</th>
+                                        <th>Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="solicitudesTableBody">
+                                    <tr>
+                                        <td colspan="10" style="text-align: center">
+                                            Cargando solicitudes...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- Sección: Historial de Movimientos -->
+                    <section id="movimientos" class="content-section">
+                        <h2><i class="fas fa-exchange-alt"></i> Historial de Movimientos</h2>
+                        <div class="filters">
+                            <select id="filterMovimiento">
+                                <option value="">Todos los Movimientos</option>
+                                <option value="entrada">Entradas</option>
+                                <option value="salida">Salidas/Asignaciones</option>
+                                <option value="ajuste">Ajustes</option>
+                                <option value="reposicion">Reposiciones</option>
+                            </select>
+                            <select id="filterMovCategoria"></select>
+                            <select id="filterMovDept">
+                                <option value="">Todos los Departamentos</option>
+                            </select>
+                            <div
+                                class="product-autocomplete"
+                                style="display: inline-block; width: 220px; vertical-align: middle"
+                            >
+                                <input
+                                    type="text"
+                                    id="filterMovProductoInput"
+                                    placeholder="Buscar producto..."
+                                    autocomplete="off"
+                                />
+                                <input type="hidden" id="filterMovProducto" value="" />
+                                <div
+                                    id="filterMovProductoSuggestions"
+                                    class="suggestions-box"
+                                ></div>
+                            </div>
+                            <div class="date-range-group">
+                                <input
+                                    type="date"
+                                    id="filterMovFechaInicio"
+                                    placeholder="Fecha Inicio"
+                                />
+                                <span>a</span>
+                                <input type="date" id="filterMovFechaFin" placeholder="Fecha Fin" />
+                            </div>
+                            <button id="clearMovFilters" class="btn btn-secondary btn-sm">
+                                <i class="fas fa-times"></i> Limpiar
+                            </button>
+                            <button id="exportMovimientosExcel" class="btn btn-success btn-sm">
+                                <i class="fas fa-file-excel"></i> Exportar Excel
+                            </button>
+                            <button id="exportMovimientosPdf" class="btn btn-primary btn-sm">
+                                <i class="fas fa-file-pdf"></i> Exportar PDF
+                            </button>
+                        </div>
+                        <div class="table-container">
+                            <table id="movimientosTable">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha y Hora</th>
+                                        <th>Tipo</th>
+                                        <th>Producto</th>
+                                        <th>Cantidad (Unidades)</th>
+                                        <th>Departamento</th>
+                                        <th>Usuario</th>
+                                        <th>Observaciones</th>
+                                        <th>Responsable</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="movimientosTableBody">
+                                    <tr>
+                                        <td colspan="9" style="text-align: center; padding: 20px">
+                                            Cargando datos...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- Sección: Consolidado de Salidas por Artículo -->
+                    <section id="consolidado" class="content-section">
+                        <h2>
+                            <i class="fas fa-chart-bar"></i> Consolidado de Salidas por Artículo
+                        </h2>
+                        <div class="consolidado-filters">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Período</label
+                                    ><select id="consPeriodo">
+                                        <option value="mes">Mes Actual</option>
+                                        <option value="quincena1">Primera Quincena</option>
+                                        <option value="quincena2">Segunda Quincena</option>
+                                        <option value="rango">Rango Personalizado</option>
+                                    </select>
+                                </div>
+                                <div
+                                    class="form-group"
+                                    id="consFechaInicioGroup"
+                                    style="display: none"
+                                >
+                                    <label>Fecha Inicio</label
+                                    ><input type="date" id="consFechaInicio" />
+                                </div>
+                                <div
+                                    class="form-group"
+                                    id="consFechaFinGroup"
+                                    style="display: none"
+                                >
+                                    <label>Fecha Fin</label><input type="date" id="consFechaFin" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Departamento</label
+                                    ><select id="consDepto">
+                                        <option value="">Todos</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Producto</label>
+                                    <div class="product-autocomplete">
+                                        <input
+                                            type="text"
+                                            id="consProducto"
+                                            placeholder="Buscar producto..."
+                                            autocomplete="off"
+                                        />
+                                        <div
+                                            id="consProductoSuggestions"
+                                            class="suggestions-box"
+                                        ></div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Usuario</label
+                                    ><input
+                                        type="text"
+                                        id="consUsuario"
+                                        placeholder="Buscar usuario..."
+                                    />
+                                </div>
+                                <div class="form-group">
+                                    <label>&nbsp;</label
+                                    ><button id="aplicarFiltrosCons" class="btn btn-primary">
+                                        <i class="fas fa-search"></i> Filtrar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="reorden-summary">
+                            <div class="reorden-card">
+                                <i class="fas fa-clipboard-list"></i>
+                                <h3 id="consTotalRegistros">0</h3>
+                                <p>Registros encontrados</p>
+                            </div>
+                            <div class="reorden-card">
+                                <i class="fas fa-boxes"></i>
+                                <h3 id="consTotalUnidades">0</h3>
+                                <p>Unidades asignadas</p>
+                            </div>
+                            <div class="reorden-card">
+                                <i class="fas fa-trophy"></i>
+                                <h3 id="consTopProducto">-</h3>
+                                <p>Producto más solicitado</p>
+                            </div>
+                        </div>
+                        <div class="export-buttons-group">
+                            <button id="exportConsolidadoPdf" class="btn btn-primary">
+                                <i class="fas fa-file-pdf"></i> Exportar a PDF
+                            </button>
+                        </div>
+                        <div class="table-container">
+                            <table id="consolidadoTable">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Departamento</th>
+                                        <th>Usuario Solicita</th>
+                                        <th>Producto</th>
+                                        <th>Cantidad</th>
+                                        <th>Equivalencia</th>
+                                        <th>Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="consolidadoTableBody">
+                                    <tr>
+                                        <td colspan="7" style="text-align: center">
+                                            Seleccione filtros y presione "Filtrar"
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- Sección: Consolidado por Departamento -->
+                    <section id="consolidado-depto" class="content-section">
+                        <h2><i class="fas fa-building"></i> Consolidado por Departamento</h2>
+                        <div class="consolidado-filters">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Período</label
+                                    ><select id="consDeptoPeriodo">
+                                        <option value="todo">Todo el historial</option>
+                                        <option value="mes" selected>Mes actual</option>
+                                        <option value="mesAnterior">Mes anterior</option>
+                                        <option value="quincena1">Primera quincena</option>
+                                        <option value="quincena2">Segunda quincena</option>
+                                        <option value="rango">Rango personalizado</option>
+                                    </select>
+                                </div>
+                                <div
+                                    class="form-group"
+                                    id="consDeptoFechaInicioGroup"
+                                    style="display: none"
+                                >
+                                    <label>Fecha inicio</label
+                                    ><input type="date" id="consDeptoFechaInicio" />
+                                </div>
+                                <div
+                                    class="form-group"
+                                    id="consDeptoFechaFinGroup"
+                                    style="display: none"
+                                >
+                                    <label>Fecha fin</label
+                                    ><input type="date" id="consDeptoFechaFin" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Departamento</label
+                                    ><select id="consDeptoFiltro">
+                                        <option value="">Todos los departamentos</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Producto</label>
+                                    <div class="product-autocomplete">
+                                        <input
+                                            type="text"
+                                            id="consDeptoProducto"
+                                            placeholder="Buscar producto..."
+                                            autocomplete="off"
+                                        />
+                                        <div
+                                            id="consDeptoProductoSuggestions"
+                                            class="suggestions-box"
+                                        ></div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>&nbsp;</label
+                                    ><button id="aplicarFiltrosDepto" class="btn btn-primary">
+                                        <i class="fas fa-search"></i> Filtrar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="reorden-summary">
+                            <div class="reorden-card">
+                                <i class="fas fa-building"></i>
+                                <h3 id="resDeptosCount">0</h3>
+                                <p>Departamentos</p>
+                            </div>
+                            <div class="reorden-card">
+                                <i class="fas fa-boxes"></i>
+                                <h3 id="resProductosCount">0</h3>
+                                <p>Productos</p>
+                            </div>
+                            <div class="reorden-card">
+                                <i class="fas fa-calculator"></i>
+                                <h3 id="resTotalUnidades">0</h3>
+                                <p>Unidades totales</p>
+                            </div>
+                        </div>
+                        <div class="export-buttons-group">
+                            <button id="exportDeptoConsolidadoExcel" class="btn btn-success">
+                                <i class="fas fa-file-excel"></i> Exportar a Excel</button
+                            ><button id="exportDeptoConsolidadoPdf" class="btn btn-primary">
+                                <i class="fas fa-file-pdf"></i> Exportar a PDF
+                            </button>
+                        </div>
+                        <div class="table-container">
+                            <table class="consolidado-depto-table" id="consolidadoDeptoTable">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Código</th>
+                                        <th>Departamento</th>
+                                        <th>Total Unidades</th>
+                                        <th>Equivalencia</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="consolidadoDeptoBody">
+                                    <tr>
+                                        <td colspan="5" style="text-align: center">
+                                            Seleccione filtros
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tfoot id="consolidadoDeptoFoot"></tfoot>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- Sección: Reorden Automático -->
+                    <section id="reorden" class="content-section">
+                        <h2><i class="fas fa-cart-plus"></i> Sistema de Reorden Automático</h2>
+                        <div class="filters">
+                            <select id="reordenDiasAnalisis">
+                                <option value="15">Últimos 15 días</option>
+                                <option value="30" selected>Últimos 30 días</option>
+                                <option value="60">Últimos 60 días</option></select
+                            ><select id="reordenCategoria"></select
+                            ><button id="actualizarReorden" class="btn btn-primary">
+                                <i class="fas fa-sync-alt"></i> Actualizar</button
+                            ><button id="exportReordenPdf" class="btn btn-success">
+                                <i class="fas fa-file-pdf"></i> Exportar Reorden PDF</button
+                            ><button id="exportReordenExcel" class="btn btn-success">
+                                <i class="fas fa-file-excel"></i> Exportar Reorden Excel
+                            </button>
+                        </div>
+                        <div class="reorden-summary">
+                            <div class="reorden-card critical">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <h3 id="reordenCriticalCount">0</h3>
+                                <p>Críticos (≤3 días)</p>
+                            </div>
+                            <div class="reorden-card warning">
+                                <i class="fas fa-clock"></i>
+                                <h3 id="reordenHighCount">0</h3>
+                                <p>Alta Prioridad (≤7 días)</p>
+                            </div>
+                            <div class="reorden-card">
+                                <i class="fas fa-chart-line"></i>
+                                <h3 id="reordenTotalUnidades">0</h3>
+                                <p>Unidades sugeridas</p>
+                            </div>
+                        </div>
+                        <div class="table-container">
+                            <table id="reordenTable">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Categoría</th>
+                                        <th>Stock Actual</th>
+                                        <th>Stock Mínimo</th>
+                                        <th>Consumo Diario</th>
+                                        <th>Días hasta agotarse</th>
+                                        <th>Cantidad Sugerida</th>
+                                        <th>Prioridad</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reordenTableBody">
+                                    <tr>
+                                        <td colspan="8" style="text-align: center">
+                                            Calculando...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Modales: editar producto, ajustar stock, desactivar producto y editar movimientos -->
+            <div
+                id="editModal"
+                class="modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="editModalTitle"
+                aria-hidden="true"
+            >
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3 id="editModalTitle">Editar Producto</h3>
+                        <button type="button" class="close-modal" aria-label="Cerrar edición de producto">
+                            &times;
+                        </button>
+                    </div>
+                    <div class="modal-body"></div>
+                </div>
+            </div>
+            <div
+                id="adjustModal"
+                class="modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="adjustModalTitle"
+                aria-hidden="true"
+            >
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3 id="adjustModalTitle">Ajustar Stock</h3>
+                        <button type="button" class="close-modal" aria-label="Cerrar ajuste de stock">
+                            &times;
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="adjustStockForm">
+                            <div class="form-group">
+                                <label>Producto</label
+                                ><input type="text" id="adjustProductName" readonly />
+                            </div>
+                            <div class="form-group">
+                                <label>Stock Actual</label
+                                ><input type="text" id="adjustCurrentStock" readonly />
+                            </div>
+                            <div class="form-group">
+                                <label>Tipo de Ajuste</label
+                                ><select id="adjustType">
+                                    <option value="entrada">Entrada (+)</option>
+                                    <option value="salida">Salida (-)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Cantidad en Unidades</label
+                                ><input
+                                    type="number"
+                                    id="adjustQuantity"
+                                    min="0"
+                                    step="any"
+                                    required
+                                /><small>Puede usar decimales</small>
+                            </div>
+                            <div class="form-group">
+                                <label>Motivo</label
+                                ><textarea id="adjustReason" rows="2" required></textarea>
+                            </div>
+                            <div class="form-buttons">
+                                <button type="submit" class="btn btn-primary">Aplicar</button
+                                ><button type="button" class="btn btn-secondary close-modal">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div
+                id="confirmModal"
+                class="modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="confirmModalTitle"
+                aria-hidden="true"
+            >
+                <div class="modal-content confirm-modal">
+                    <div class="modal-header">
+                        <h3 id="confirmModalTitle">Desactivar Producto</h3>
+                        <button type="button" class="close-modal" aria-label="Cerrar confirmación de desactivación">
+                            &times;
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <p>
+                            ¿Está seguro de desactivar este producto? No se eliminará: dejará de
+                            aparecer en el inventario y en las asignaciones, pero su historial de
+                            movimientos se conservará.
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="confirmDelete" class="btn btn-danger">Desactivar</button
+                        ><button id="cancelDelete" class="btn btn-secondary">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+            <div
+                id="confirmMovModal"
+                class="modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="confirmMovModalTitle"
+                aria-hidden="true"
+            >
+                <div class="modal-content confirm-modal">
+                    <div class="modal-header">
+                        <h3 id="confirmMovModalTitle">Confirmar Eliminación</h3>
+                        <button type="button" class="close-modal" aria-label="Cerrar confirmación de eliminación">
+                            &times;
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <p id="confirmMovMessage">¿Está seguro de eliminar este movimiento?</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="confirmMovDelete" class="btn btn-danger">Eliminar</button
+                        ><button id="cancelMovDelete" class="btn btn-secondary">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal para editar movimientos -->
+            <div
+                id="editMovModal"
+                class="modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="editMovModalTitle"
+                aria-hidden="true"
+            >
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3 id="editMovModalTitle">Editar Movimiento</h3>
+                        <button type="button" class="close-modal" aria-label="Cerrar edición de movimiento">
+                            &times;
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="editMovForm">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Producto</label>
+                                    <input type="text" id="editMovProducto" readonly />
+                                </div>
+                                <div class="form-group">
+                                    <label>Tipo de Movimiento</label>
+                                    <input type="text" id="editMovTipo" readonly />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Cantidad en Unidades *</label>
+                                    <input
+                                        type="number"
+                                        id="editMovCantidad"
+                                        min="0"
+                                        step="any"
+                                        required
+                                    />
+                                </div>
+                                <div class="form-group">
+                                    <label>Fecha y Hora</label>
+                                    <input type="datetime-local" id="editMovFechaHora" />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Departamento</label>
+                                    <input
+                                        type="text"
+                                        id="editMovDepartamento"
+                                        placeholder="Departamento"
+                                    />
+                                </div>
+                                <div class="form-group">
+                                    <label>Usuario</label>
+                                    <input type="text" id="editMovUsuario" placeholder="Usuario" />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group full-width">
+                                    <label>Observaciones</label>
+                                    <textarea
+                                        id="editMovObservaciones"
+                                        rows="2"
+                                        placeholder="Observaciones"
+                                    ></textarea>
+                                </div>
+                            </div>
+                            <div class="form-buttons">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save"></i> Guardar Cambios
+                                </button>
+                                <button type="button" class="btn btn-secondary close-modal">
+                                    <i class="fas fa-times"></i> Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Indicadores flotantes: estado de Firebase y capa de carga -->
+            <div class="firebase-status" id="firebaseStatus" style="display: none">
+                <span class="status-dot"></span><span id="firebaseStatusText">Conectando...</span>
+            </div>
+            <div class="loading-overlay" id="loadingOverlay">
+                <div class="loading-spinner"></div>
+            </div>
+            <!-- Pie de página: última actualización y estado de conexión -->
+            <footer>
+                <p>
+                    Sistema de Inventario - Artículos de Oficina © 2025 | Firebase:
+                    <span id="firebaseConnectionStatus">Conectando...</span>
+                </p>
+            </footer>
+        </div>
+    </body>
+</html>
